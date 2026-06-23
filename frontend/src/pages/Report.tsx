@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
+import { useGeolocation } from '../hooks/useGeolocation';
 import { Upload, MapPin, Send, Loader2, Zap, Car, Droplets, Trash2, TreePine, HelpCircle, CheckCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { generateIssueSummary } from '../lib/gemini';
@@ -27,15 +28,16 @@ export default function Report() {
   const [description, setDescription] = useState('');
   const [image, setImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [latitude, setLatitude] = useState<number | null>(null);
-  const [longitude, setLongitude] = useState<number | null>(null);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
-  
+
   // UI State
-  const [locating, setLocating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { location, loading: locating, error: locationError, getLocation } = useGeolocation();
+  const latitude = location?.latitude ?? null;
+  const longitude = location?.longitude ?? null;
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -46,35 +48,12 @@ export default function Report() {
     }
   };
 
-  const getLocation = () => {
-    setLocating(true);
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setLatitude(position.coords.latitude);
-          setLongitude(position.coords.longitude);
-          setLocating(false);
-          toast.success('Location detected successfully');
-        },
-        (error) => {
-          console.error(error);
-          setLocating(false);
-          toast.error('Failed to get location. Please allow permissions.');
-        }
-      );
-    } else {
-      setLocating(false);
-      toast.error('Geolocation not supported by your browser');
-    }
-  };
 
   const clearForm = () => {
     setCategory('');
     setDescription('');
     setImage(null);
     setImagePreview(null);
-    setLatitude(null);
-    setLongitude(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -324,7 +303,7 @@ export default function Report() {
               )}
               {latitude !== null ? 'Location Captured' : 'Detect My Location'}
             </button>
-            
+
             {latitude && longitude && (
               <div className="flex-1 w-full text-center sm:text-left px-4">
                 <p className="text-sm font-medium text-emerald-600">Coordinates:</p>
@@ -332,6 +311,10 @@ export default function Report() {
               </div>
             )}
           </div>
+
+          {locationError && (
+            <p className="mt-3 text-sm text-red-600">{locationError}</p>
+          )}
         </div>
 
         {/* Step 5: Submit */}
